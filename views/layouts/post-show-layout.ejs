@@ -4,8 +4,11 @@
 	<meta charset="UTF-8">
 	<title><%= title %></title>
 	<link href="https://fonts.googleapis.com/css?family=Open+Sans" rel="stylesheet">
-	<script src="https://api.tiles.mapbox.com/mapbox-gl-js/v0.47.0/mapbox-gl.js"></script>
-	<link href="https://api.tiles.mapbox.com/mapbox-gl-js/v0.47.0/mapbox-gl.css" rel="stylesheet" />
+	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+	<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+	<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+	<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 	<link rel="stylesheet" href="/stylesheets/style.css">
 	<link rel="stylesheet" href="/stylesheets/post-show.css">
 	<link rel="stylesheet" href="/stylesheets/starability-basic.min.css">
@@ -21,7 +24,6 @@
 	<%- body -%>
 	<script>
 		var post = <%- JSON.stringify(post) %>;
-		var mapBoxToken = "<%= mapBoxToken %>";
 	</script>
 	<script src="/javascripts/post-show.js"></script>
 </body>

@@ -27,7 +27,6 @@
 	<% include ../partials/paginatePosts %>
 </div> <!-- container fluid -->
 <script>
-	mapboxgl.accessToken = "<%= mapBoxToken %>";
 	var posts = { features: <%- JSON.stringify(posts.docs) %> };
 </script>
 <script src="/javascripts/allPostsClusterMap.js"></script>

@@ -1,13 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
-const { storage } = require('../cloudinary');
-const upload = multer({ storage });
+const upload = multer({ limits: { fileSize: 5 * 1024 * 1024 } });
 const {
 	asyncErrorHandler,
 	isLoggedIn,
 	isAuthor,
-	searchAndFilterPosts
+	searchAndFilterPosts,
+	rejectUploads
 } = require('../middleware');
 const { 
 	postIndex,
@@ -30,7 +30,7 @@ router.get(
 router.get('/new', isLoggedIn, postNew);
 
 /* POST posts create /posts */
-router.post('/', isLoggedIn, upload.array('images', 4), asyncErrorHandler(postCreate));
+router.post('/', isLoggedIn, upload.array('images', 4), rejectUploads, asyncErrorHandler(postCreate));
 
 /* GET posts show /posts/:id */
 router.get('/:id', asyncErrorHandler(postShow));
@@ -39,7 +39,7 @@ router.get('/:id', asyncErrorHandler(postShow));
 router.get('/:id/edit', isLoggedIn, asyncErrorHandler(isAuthor), postEdit);
 
 /* PUT posts update /posts/:id */
-router.put('/:id', isLoggedIn, asyncErrorHandler(isAuthor), upload.array('images', 4), asyncErrorHandler(postUpdate));
+router.put('/:id', isLoggedIn, asyncErrorHandler(isAuthor), upload.array('images', 4), rejectUploads, asyncErrorHandler(postUpdate));
 
 /* DELETE posts destroy /posts/:id */
 router.delete('/:id', isLoggedIn, asyncErrorHandler(isAuthor), asyncErrorHandler(postDestroy));

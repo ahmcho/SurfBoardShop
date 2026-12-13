@@ -1,10 +1,7 @@
 const Review = require('../models/review');
 const User = require('../models/user');
 const Post = require('../models/post');
-const { cloudinary } = require('../cloudinary');
-const mbxGeocoding = require('@mapbox/mapbox-sdk/services/geocoding');
-const mapBoxToken = process.env.MAPBOX_TOKEN;
-const geocodingClient = mbxGeocoding({ accessToken: mapBoxToken });
+const geocode = require('../utils/geocode');
 
 function escapeRegExp(string) {
   return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // $& means the whole matched string
@@ -46,7 +43,6 @@ const middleware = {
 			res.locals.user = user;
 			next();
 		} else {
-			middleware.deleteProfileImage(req);
 			req.session.error = 'Incorrect current password!';
 			return res.redirect('/profile');
 		}
@@ -58,7 +54,6 @@ const middleware = {
 		} = req.body;
 
 		if (newPassword && !passwordConfirmation) {
-			middleware.deleteProfileImage(req);
 			req.session.error = 'Missing password confirmation!';
 			return res.redirect('/profile');
 		} else if (newPassword && passwordConfirmation) {
@@ -67,7 +62,6 @@ const middleware = {
 				await user.setPassword(newPassword);
 				next();
 			} else {
-				middleware.deleteProfileImage(req);
 				req.session.error = 'New passwords must match!';
 				return res.redirect('/profile');
 			}
@@ -75,8 +69,13 @@ const middleware = {
 			next();
 		}
 	},
-	deleteProfileImage: async req => {
-		if (req.file) await cloudinary.v2.uploader.destroy(req.file.public_id);
+	// Image uploads are temporarily disabled: reject any submitted file
+	rejectUploads: (req, res, next) => {
+		if (req.file || (req.files && req.files.length)) {
+			req.session.error = 'Temporarily disabled';
+			return res.redirect('back');
+		}
+		next();
 	},
 	async searchAndFilterPosts(req, res, next) {
 		const queryKeys = Object.keys(req.query);
@@ -101,27 +100,24 @@ const middleware = {
 					location = JSON.parse(location);
 					coordinates = location;
 				} catch(err) {
-					const response = await geocodingClient
-						.forwardGeocode({
-							query: location,
-							limit: 1
-						})
-						.send();
-					coordinates = response.body.features[0].geometry.coordinates;
+					const place = await geocode(location);
+					if (place) coordinates = [place.lng, place.lat];
 				}
-				let maxDistance = distance || 25;
-				maxDistance *= 1609.34;
-				dbQueries.push({
-					geometry: {
-						$near: {
-							$geometry: {
-								type: 'Point',
-								coordinates
-							},
-							$maxDistance: maxDistance
+				if (coordinates) {
+					let maxDistance = distance || 25;
+					maxDistance *= 1609.34;
+					dbQueries.push({
+						geometry: {
+							$near: {
+								$geometry: {
+									type: 'Point',
+									coordinates
+								},
+								$maxDistance: maxDistance
+							}
 						}
-					}
-				});
+					});
+				}
 			}
 
 			if (price) {

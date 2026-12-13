@@ -1,12 +1,5 @@
 const Post = require('../models/post');
-const mbxGeocoding = require('@mapbox/mapbox-sdk/services/geocoding');
-const mapBoxToken = process.env.MAPBOX_TOKEN;
-const geocodingClient = mbxGeocoding({
-	accessToken: mapBoxToken
-});
-const {
-	cloudinary
-} = require('../cloudinary');
+const geocode = require('../utils/geocode');
 
 module.exports = {
 	// Posts Index
@@ -24,7 +17,7 @@ module.exports = {
 		if (!posts.docs.length && res.locals.query) {
 			res.locals.error = 'No results match that query.';
 		}
-		res.render('posts/index', { posts, mapBoxToken, title: 'Posts Index'} );
+		res.render('posts/index', { posts, title: 'Posts Index'} );
 	},
 	// Posts New
 	postNew(req, res, next) {
@@ -33,19 +26,12 @@ module.exports = {
 	// Posts Create
 	async postCreate(req, res, next) {
 		req.body.post.images = [];
-		for (const file of req.files) {
-			req.body.post.images.push({
-				url: file.secure_url,
-				public_id: file.public_id
-			});
+		const place = await geocode(req.body.post.location);
+		if (!place) {
+			req.session.error = 'Location not found';
+			return res.redirect('/posts/new');
 		}
-		let response = await geocodingClient
-			.forwardGeocode({
-				query: req.body.post.location,
-				limit: 1
-			})
-			.send();
-		req.body.post.geometry = response.body.features[0].geometry;
+		req.body.post.geometry = { type: 'Point', coordinates: [place.lng, place.lat] };
 		req.body.post.author = req.user._id;
 		let post = new Post(req.body.post);
 		post.properties.description = `<strong><a href="/posts/${post._id}">${post.title}</a></strong><p>${post.location}</p><p>${post.description.substring(0, 20)}...</p>`;
@@ -71,7 +57,6 @@ module.exports = {
 		const floorRating = post.avgRating;
 		res.render('posts/show', {
 			post,
-			mapBoxToken,
 			floorRating
 		});
 	},
@@ -91,8 +76,6 @@ module.exports = {
 			let deleteImages = req.body.deleteImages;
 			// loop over deleteImages
 			for (const public_id of deleteImages) {
-				// delete images from cloudinary
-				await cloudinary.v2.uploader.destroy(public_id);
 				// delete image from post.images
 				for (const image of post.images) {
 					if (image.public_id === public_id) {
@@ -102,26 +85,14 @@ module.exports = {
 				}
 			}
 		}
-		// check if there are any new images for upload
-		if (req.files) {
-			// upload images
-			for (const file of req.files) {
-				// add images to post.images array
-				post.images.push({
-					url: file.secure_url,
-					public_id: file.public_id
-				});
-			}
-		}
 		// check if location was updated
 		if (req.body.post.location !== post.location) {
-			let response = await geocodingClient
-				.forwardGeocode({
-					query: req.body.post.location,
-					limit: 1
-				})
-				.send();
-			post.geometry = response.body.features[0].geometry;
+			const place = await geocode(req.body.post.location);
+			if (!place) {
+				req.session.error = 'Location not found';
+				return res.redirect(`/posts/${post.id}/edit`);
+			}
+			post.geometry = { type: 'Point', coordinates: [place.lng, place.lat] };
 			post.location = req.body.post.location;
 		}
 		// update the post with any new properties
@@ -139,9 +110,6 @@ module.exports = {
 		const {
 			post
 		} = res.locals;
-		for (const image of post.images) {
-			await cloudinary.v2.uploader.destroy(image.public_id);
-		}
 		await post.remove();
 		req.session.success = 'Post deleted successfully!';
 		res.redirect('/posts');

@@ -1,17 +1,9 @@
 const User = require('../models/user');
 const Post = require('../models/post');
 const passport = require('passport');
-const mapBoxToken = process.env.MAPBOX_TOKEN;
 const util = require('util');
-const {
-	cloudinary
-} = require('../cloudinary');
-const {
-	deleteProfileImage
-} = require('../middleware');
 const crypto = require('crypto');
-const sgMail = require('@sendgrid/mail');
-sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+const sendMail = require('../utils/mail');
 
 module.exports = {
 	// GET /
@@ -20,7 +12,6 @@ module.exports = {
 		const recentPosts = posts.slice(0,3);
 		res.render('index', {
 			posts,
-			mapBoxToken,
 			recentPosts,
 			title: 'Surf Shop - Home'
 		});
@@ -36,16 +27,6 @@ module.exports = {
 	// POST /register
 	async postRegister(req, res, next) {
 		try {
-			if (req.file) {
-				const {
-					secure_url,
-					public_id
-				} = req.file;
-				req.body.image = {
-					secure_url,
-					public_id
-				};
-			}
 			const user = await User.register(new User(req.body), req.body.password);
 			req.login(user, function (err) {
 				if (err) return next(err);
@@ -53,7 +34,6 @@ module.exports = {
 				res.redirect('/');
 			});
 		} catch (err) {
-			deleteProfileImage(req);
 			const {
 				username,
 				email
@@ -118,17 +98,6 @@ module.exports = {
 		} = res.locals;
 		if (username) user.username = username;
 		if (email) user.email = email;
-		if (req.file) {
-			if (user.image.public_id) await cloudinary.v2.uploader.destroy(user.image.public_id);
-			const {
-				secure_url,
-				public_id
-			} = req.file;
-			user.image = {
-				secure_url,
-				public_id
-			};
-		}
 		await user.save();
 		const login = util.promisify(req.login.bind(req));
 		await login(user);
@@ -156,7 +125,6 @@ module.exports = {
 
 		const msg = {
 			to: email,
-			from: 'Surf Shop Admin <your@email.com>',
 			subject: 'Surf Shop - Forgot Password / Reset',
 			text: `You are receiving this because you (or someone else)
 		  have requested the reset of the password for your account.
@@ -167,7 +135,7 @@ module.exports = {
 			your password will remain unchanged.`.replace(/		  /g, ''),
 			// html: '<strong>and easy to do anywhere, even with Node.js</strong>',
 		};
-		await sgMail.send(msg);
+		await sendMail(msg);
 
 		req.session.success = `An email has been sent to ${email} with further instructions.`;
 		res.redirect('/forgot-password');
@@ -222,14 +190,13 @@ module.exports = {
 
 		const msg = {
 			to: user.email,
-			from: 'Surf Shop Admin <your@email.com>',
 			subject: 'Surf Shop - Password Changed',
 			text: `Hello,
 		  This email is to confirm that the password for your account has just been changed.
 		  If you did not make this change, please hit reply and notify us at once.`.replace(/		  /g, '')
 		};
 
-		await sgMail.send(msg);
+		await sendMail(msg);
 
 		req.session.success = 'Password successfully updated!';
 		res.redirect('/');

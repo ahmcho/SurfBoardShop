@@ -1,8 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
-const { storage } = require('../cloudinary');
-const upload = multer({ storage });
+const upload = multer({ limits: { fileSize: 5 * 1024 * 1024 } });
 const { 
 	landingPage,
 	getRegister,
@@ -21,7 +20,8 @@ const {
 	asyncErrorHandler,
 	isLoggedIn,
 	isValidPassword,
-	changePassword
+	changePassword,
+	rejectUploads
 } = require('../middleware')
 
 /* GET home/landing page. */
@@ -31,7 +31,7 @@ router.get('/', asyncErrorHandler(landingPage));
 router.get('/register', getRegister);
 
 /* POST /register */
-router.post('/register', upload.single('image'), asyncErrorHandler(postRegister));
+router.post('/register', upload.single('image'), rejectUploads, asyncErrorHandler(postRegister));
 
 /* GET /login */
 router.get('/login', getLogin);
@@ -49,6 +49,7 @@ router.get('/profile', isLoggedIn, asyncErrorHandler(getProfile));
 router.put('/profile',
 	isLoggedIn,
 	upload.single('image'),
+	rejectUploads,
 	asyncErrorHandler(isValidPassword),
 	asyncErrorHandler(changePassword),
 	asyncErrorHandler(updateProfile)
