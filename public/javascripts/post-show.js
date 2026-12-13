@@ -5,7 +5,15 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(map);
 
 L.marker([post.geometry.coordinates[1], post.geometry.coordinates[0]])
-.bindPopup('<h3>' + post.title + '</h3><p>' + post.location + '</p>')
+.bindPopup(function() {
+  var wrapper = document.createElement('div');
+  var title = document.createElement('h3');
+  title.textContent = post.title;
+  var location = document.createElement('p');
+  location.textContent = post.location;
+  wrapper.append(title, location);
+  return wrapper;
+})
 .addTo(map);
 
 // Toggle edit review form

@@ -7,7 +7,18 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 var clusters = L.markerClusterGroup();
 posts.features.forEach(function(post) {
     var marker = L.marker([post.geometry.coordinates[1], post.geometry.coordinates[0]]);
-    marker.bindPopup(post.properties.description);
+    marker.bindPopup(function() {
+        var wrapper = document.createElement('div');
+        var link = document.createElement('a');
+        link.href = '/posts/' + post._id;
+        link.textContent = post.title;
+        var location = document.createElement('p');
+        location.textContent = post.location;
+        var excerpt = document.createElement('p');
+        excerpt.textContent = (post.description || '').substring(0, 20) + '...';
+        wrapper.append(link, location, excerpt);
+        return wrapper;
+    });
     clusters.addLayer(marker);
 });
 map.addLayer(clusters);
